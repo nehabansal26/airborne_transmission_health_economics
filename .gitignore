@@ -1,0 +1,12 @@
+# Ignore everything by default
+*
+
+# Allow directories so Git can traverse them
+!*/
+
+# Allow only .py and .ipynb files
+!*.py
+!*.ipynb
+
+# Don't ignore this .gitignore file itself (optional)
+!.gitignore
