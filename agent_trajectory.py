@@ -1,4 +1,4 @@
-# %%
+
 from topologicpy.Wire import Wire
 from topologicpy.Vertex import Vertex
 from topologicpy.Helper import Helper
@@ -14,34 +14,6 @@ import pickle
 from tqdm import tqdm
 import argparse
 
-# %%
-### parameters
-parser = argparse.ArgumentParser()
-# parser.add_argument("--file_ext",   type=str,   default="")
-parser.add_argument("--start_time", type=int,   default=7)   
-parser.add_argument("--end_time",   type=int,   default=20)  
-parser.add_argument("--time_step",  type=int,   default=60)
-parser.add_argument("--gdim",       type=int,   default=3)
-parser.add_argument("--dm",         type=int,   default=100)
-parser.add_argument("--edgekey",    type=str,   default="length")
-# parser.add_argument("--mask_efficiency", type=float, default=0)
-
-args = parser.parse_args()
-# file_ext        = args.file_ext
-start_time      = args.start_time*3600
-end_time        = args.end_time*3600
-time_step       = args.time_step
-gdim            = args.gdim
-dm              = args.dm
-edgekey         = args.edgekey
-
-agent_sche_df = pickle.load(open(f"schedule_df.pkl","rb"))
-graph_face = Topology.ByBREPPath(f"graph_face.brep")
-
-
-
-# %%
-# Define the class for agent, event and schedule
 class individual:
     def __init__(self, name="Untitled", infectious=False, mu=0.065, dm=100, rep=None, speed=1.5, 
                  eta=0, schedule=None, event_list=None, trajectory=None, height = 1.8, edgeKey = "length",
@@ -109,6 +81,8 @@ class individual:
                 # If tl is larger than or equal to current_time then return the current_event's position.
                 if time_to_leave >= current_time:
                     return c_vertex # It is not time to leave yet.
+                elif current_time >= target_event.start_time:
+                    return Graph.NearestVertex(graph, Vertex.ByCoordinates(target_event.location))
                 else:
                     # Find the fraction by dividing (current_time - tl)/duration. Call that u.
                     # Find a vertex on the shortest path by using Wire.VertexByParameter(path, u)
@@ -145,8 +119,6 @@ class activity:
         self.p = p
         self.Rt = Rt
 
-
-# %%
 def graph_with_edge_distance(face,edgekey):
     triangles = Face.Triangulate(face, mode=1, silent=True)
     shell = Shell.ByFaces(triangles, tolerance=0.0001, silent=True)
@@ -179,96 +151,90 @@ def graph_with_edge_distance(face,edgekey):
         
     return g
 
+def agent_traj():
+    start_time      = 7*3600
+    end_time        = 21*3600
+    time_step       = 60
+    gdim            = 3
+    dm              = 100
+    edgekey         = "length"
 
-# %%
-# activities
-activity_dict = {"resting" : activity('resting',1.8e-4,8),
-                "talking" : activity('talking',2.2e-4,40),
-                "talking_loudly" : activity('talking loudly',2.5e-4,80),
-                "walking" : activity('walking',1.1e-3,145)}
-no_event = event('no_event',[nan,nan],start_time,end_time,activity_dict["resting"],"nothing")
-walking_event = event('walking',[nan,nan],start_time,end_time,activity_dict["walking"], "walking")
-g = graph_with_edge_distance(graph_face,edgekey)
+    agent_sche_df = pickle.load(open(f"schedule_df.pkl","rb"))
+    graph_face = Topology.ByBREPPath(f"graph_face.brep")
 
+    # convert time at second level
+    agent_sche_df['Start_Time'] *= 3600
+    agent_sche_df['End_Time'] *= 3600
 
-# %%
-agents = []
-for agent_name in agent_sche_df['AgentName'].unique():
-    sub_df = agent_sche_df[agent_sche_df.AgentName == agent_name]
-    event_ls = []
-    for i, row in sub_df.iterrows():
-        event_ls.append(event(row['Location'],row['Coordinates'], 
-                                row['Start_Time'], row['End_Time'],
-                                activity_dict[row['Activity']], 
-                                row['Activity Name']
-                                ))
-    
-    agents.append(individual(name=agent_name,
-                                # infectious=row['Infectious'],
-                                infectious=False,
-                                schedule=schedule(name=f"Schedule_{agent_name}", events = event_ls),
-                                # mu=row['mu'],
-                                mu = 0,
-                                dm=dm,
-                                # eta=row['eta'],
-                                eta = 0,
-                                speed=1.5,height=1.8,
-                                edgeKey=edgekey,
-                                agent_type=row['AgentType']
-                                ))
-    
-
-# %%
+    activity_dict = {"resting" : activity('resting',1.8e-4,8),
+                    "talking" : activity('talking',2.2e-4,40),
+                    "talking_loudly" : activity('talking loudly',2.5e-4,80),
+                    "walking" : activity('walking',1.1e-3,145)}
+    no_event = event('no_event',[nan,nan],start_time,end_time,activity_dict["resting"],"nothing")
+    walking_event = event('walking',[nan,nan],start_time,end_time,activity_dict["walking"], "walking")
+    g = graph_with_edge_distance(graph_face,edgekey)
 
 
-for t in tqdm(range(start_time,end_time,time_step)):
-    for i, agent in enumerate(agents):
-        agent.location = agent.get_current_position(t, t-time_step, g)
-        # if the agent is inside the geometry
-        if agent.event:
-            agent.trajectory.append([Vertex.X(agent.location),Vertex.Y(agent.location),agent.height])
-            if agent.moving == False:
-                agent.event_list.append(agent.event)
+
+    agents = []
+    for agent_name in agent_sche_df['AgentName'].unique():
+        sub_df = agent_sche_df[agent_sche_df.AgentName == agent_name]
+        event_ls = []
+        for i, row in sub_df.iterrows():
+            event_ls.append(event(row['Location'],row['Coordinates'], 
+                                    row['Start_Time'], row['End_Time'],
+                                    activity_dict[row['Activity Type']], 
+                                    row['Activity Name']
+                                    ))
+        
+        agents.append(individual(name=agent_name,
+                                    infectious=False,
+                                    schedule=schedule(name=f"Schedule_{agent_name}", events = event_ls),
+                                    mu = 0,
+                                    dm=dm,
+                                    eta = 0,
+                                    speed=1.5,height=1.8,
+                                    edgeKey=edgekey,
+                                    agent_type=row['AgentType']
+                                    ))
+
+
+
+    for t in tqdm(range(start_time,end_time,time_step)):
+        for i, agent in enumerate(agents):
+            agent.location = agent.get_current_position(t, t-time_step, g)
+            # if the agent is inside the geometry
+            if agent.event:
+                agent.trajectory.append([Vertex.X(agent.location),Vertex.Y(agent.location),agent.height])
+                if agent.moving == False:
+                    agent.event_list.append(agent.event)
+                else:
+                    agent.event_list.append(walking_event)
             else:
-                agent.event_list.append(walking_event)
-        else:
-            agent.event_list.append(no_event)
-            agent.trajectory.append([nan,nan,nan])
-
-total_time_steps = len(range(start_time,end_time,time_step))
-# save simulation results
-agent_location_matrix = np.array(list(range(start_time,end_time,time_step)))
-for agent in agents:
-    agent_location_matrix = np.vstack([agent_location_matrix,[agent.trajectory[i][0] for i in range(total_time_steps)]])
-    agent_location_matrix = np.vstack([agent_location_matrix,[agent.trajectory[i][1] for i in range(total_time_steps)]])
-    agent_location_matrix = np.vstack([agent_location_matrix,[agent.trajectory[i][2] for i in range(total_time_steps) ]])
-
-agent_event_matrix = np.array([])
-for agent in agents:
-    agent_event_matrix = np.vstack([agent_event_matrix,[i.name for i in agent.event_list]]) if agent_event_matrix.size else np.array([i.name for i in agent.event_list])
+                agent.event_list.append(no_event)
+                agent.trajectory.append([nan,nan,nan])
 
 
-# %%
-pickle.dump({"agent_location_matrix": agent_location_matrix,
-                "agent_event_matrix": agent_event_matrix
-                },open(f"agent_location_and_events.pkl",'wb'))
+    total_time_steps = len(range(start_time,end_time,time_step))
+    # save simulation results
+    agent_location_matrix = np.array(list(range(start_time,end_time,time_step)))
+    for agent in agents:
+        agent_location_matrix = np.vstack([agent_location_matrix,[agent.trajectory[i][0] for i in range(total_time_steps)]])
+        agent_location_matrix = np.vstack([agent_location_matrix,[agent.trajectory[i][1] for i in range(total_time_steps)]])
+        agent_location_matrix = np.vstack([agent_location_matrix,[agent.trajectory[i][2] for i in range(total_time_steps) ]])
 
-for agent in agents:
-    agent.location = None
-    agent.path = None
-    agent.event = None
-
-pickle.dump(agents, open(f"agents.pkl", "wb"))
-
-# %%
-# v_ls = [Vertex.ByCoordinates([25.8, 13, 0])]
-# for v in v_ls:
-#     d = Topology.Dictionary(v)
-#     d = Dictionary.SetValuesAtKeys(d, ["vertexColor", "vertexWidth"], ["green", 10])
-#     v = Topology.SetDictionary(v, d)
-# Topology.Show(g,v_ls,vertexColorKey = "vertexColor", vertexSizeKey = "vertexWidth" )
-
-# %%
+    agent_event_matrix = np.array([])
+    for agent in agents:
+        agent_event_matrix = np.vstack([agent_event_matrix,[i.name for i in agent.event_list]]) if agent_event_matrix.size else np.array([i.name for i in agent.event_list])
 
 
+    pickle.dump({"agent_location_matrix": agent_location_matrix,
+                    "agent_event_matrix": agent_event_matrix
+                    },open(f"agent_location_and_events.pkl",'wb'))
 
+    for agent in agents:
+        agent.location = None
+        agent.path = None
+        agent.event = None
+
+    pickle.dump(agents, open(f"agents.pkl", "wb"))
