@@ -1,6 +1,6 @@
-# VIRIS-3D-L: Integrating Infection Risk Modelling and Health Economics for Indoor Infection Control
+# Integrating Infection Risk Modelling and Health Economics for Indoor Infection Control
 
-This repository contains the simulation code for **VIRIS-3D-L** coupled with a health-economic evaluation framework, as presented in:
+This repository contains the simulation code for **VIRIS-3D-L** coupled with a health economic modelling framework, as presented in:
 
 > **Integrating infection risk modelling and health economics for indoor infection control: Application to mask use in care homes**  
 > Neha Bansal, Brendan Collins, Katerina Kaouri, Thomas E. Woolley  
@@ -14,7 +14,7 @@ This repository contains the simulation code for **VIRIS-3D-L** coupled with a h
 Public health and social measures (PHSMs) reduce airborne transmission but impose socioeconomic costs. This unified framework links:
 
 1. **Spatially resolved airborne transmission modelling (`VIRIS-3D-L`):** Combines architectural layout (via **TopologicPy**), 3D finite-element meshing (**Gmsh**), occupant movement, and a reaction-diffusion PDE solver (**FEniCS / DOLFINx**) with local surface deposition to estimate individual-level spatiotemporal aerosol concentrations and infection risk (via an extended Wells-Riley ansatz).
-2. **Health-economic evaluation:** Maps predicted resident infections to downstream disease severity levels (mild infection, hospitalisation, ICU admission, death), NHS healthcare costs, and Quality-Adjusted Life-Year (QALY) losses to compute **Net Monetary Benefit (NMB)** and perform probabilistic sensitivity analysis (PSA).
+2. **Health economic modelling:** Maps predicted resident infections to downstream disease severity levels (mild infection, hospitalisation, ICU admission, death), NHS healthcare costs, and Quality adjusted life year (QALY) losses to compute **Net Monetary Benefit (NMB)** and perform probabilistic sensitivity analysis (PSA).
 
 ---
 
@@ -70,9 +70,10 @@ Ensure you have Python 3.9+ and the following core packages installed:
 Run the main simulation driver script (which runs Steps 1–5 once and parallelizes Step 6 across all 51 initial infectious agents and mask efficiencies $\eta \in [0.0, 1.0]$ in increments of $0.1$):
 
 ```bash
-python run_simulations.py
+python airborne_inf_risk_VIRIS_3D_L.py
 ```
 
+Then run "infection_risk_health_economics_model.ipynb" for health economics analysis and for generating manuscript plots.
 ### Key Configuration Parameters
 
 Parameters are passed via the `param` dictionary:
